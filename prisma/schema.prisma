@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  am
+  dm
+  reviewer
+  sales_head
+  admin
+}
+
+enum EngagementStage {
+  stage_1_first_meeting
+  stage_2_post_discovery
+  stage_3_proposal
+  stage_4_defense
+  stage_5_sow
+}
+
+enum EngagementStatus {
+  active
+  blocked
+  awaiting_review
+  approved
+}
+
+enum ArtifactStatus {
+  draft
+  in_review
+  approved
+  superseded
+}
+
+enum JobStatus {
+  queued
+  running
+  succeeded
+  failed
+}
+
+model User {
+  id            String             @id @default(uuid())
+  email         String             @unique
+  fullName      String
+  role          UserRole
+  isActive      Boolean            @default(true)
+  googleSubject String?            @unique
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  ownedEngagements Engagement[]    @relation("EngagementOwner")
+  memberships   EngagementMember[]
+}
+
+model Engagement {
+  id                    String              @id @default(uuid())
+  engagementCode        String              @unique
+  clientName            String
+  opportunityTitle      String
+  industry              String?
+  currentStage          EngagementStage
+  status                EngagementStatus    @default(active)
+  blockerSummary        String?
+  ownerUserId           String
+  owner                 User                @relation("EngagementOwner", fields: [ownerUserId], references: [id])
+  sourceContextJson     Json                @default("{}")
+  approvedContextSnapshot Json              @default("{}")
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  members               EngagementMember[]
+  intakeSessions        IntakeSession[]
+  uploadedFiles         UploadedFile[]
+  artifacts             Artifact[]
+  jobs                  Job[]
+  notifications         Notification[]
+  auditEvents           AuditEvent[]
+}
+
+model EngagementMember {
+  id               String      @id @default(uuid())
+  engagementId     String
+  userId           String
+  roleOnEngagement UserRole
+  isPrimary        Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  engagement       Engagement  @relation(fields: [engagementId], references: [id])
+  user             User        @relation(fields: [userId], references: [id])
+
+  @@unique([engagementId, userId, roleOnEngagement])
+}
+
+model IntakeSession {
+  id                    String      @id @default(uuid())
+  engagementId          String
+  collateralType        String
+  requestedOutputFormat String?
+  rawConversationJson   Json
+  extractedFieldsJson   Json        @default("{}")
+  missingFieldsJson     Json        @default("[]")
+  status                String      @default("open")
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  engagement            Engagement  @relation(fields: [engagementId], references: [id])
+}
+
+model UploadedFile {
+  id               String      @id @default(uuid())
+  engagementId     String
+  fileName         String
+  contentType      String
+  byteSize         BigInt
+  storageKey       String      @unique
+  sha256           String
+  metadataJson     Json        @default("{}")
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  engagement       Engagement  @relation(fields: [engagementId], references: [id])
+}
+
+model Artifact {
+  id                String         @id @default(uuid())
+  engagementId      String
+  collateralType    String
+  stage             EngagementStage
+  title             String
+  status            ArtifactStatus @default(draft)
+  sourceSnapshotJson Json          @default("{}")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  engagement        Engagement     @relation(fields: [engagementId], references: [id])
+}
+
+model Job {
+  id           String      @id @default(uuid())
+  engagementId String?
+  jobType      String
+  status       JobStatus   @default(queued)
+  queueName    String
+  payloadJson  Json
+  resultJson   Json?
+  errorJson    Json?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  engagement   Engagement? @relation(fields: [engagementId], references: [id])
+}
+
+model Notification {
+  id           String      @id @default(uuid())
+  engagementId String?
+  userEmail     String
+  type          String
+  subject       String
+  bodyText      String
+  status        String      @default("pending")
+  metadataJson  Json        @default("{}")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  engagement    Engagement? @relation(fields: [engagementId], references: [id])
+}
+
+model AuditEvent {
+  id                 String      @id @default(uuid())
+  engagementId       String?
+  actorType          String
+  eventType          String
+  eventSummary       String
+  eventPayloadJson   Json        @default("{}")
+  createdAt          DateTime    @default(now())
+  engagement         Engagement? @relation(fields: [engagementId], references: [id])
+}

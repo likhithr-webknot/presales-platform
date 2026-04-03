@@ -1,0 +1,63 @@
+version: '3.9'
+
+services:
+  prototype:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - postgres
+      - mailhog
+      - localstack
+    env_file:
+      - .env.example
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: presales_orchestrator
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d presales_orchestrator"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  localstack:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: s3
+      AWS_DEFAULT_REGION: ap-south-1
+    ports:
+      - "4566:4566"
+    volumes:
+      - localstack_data:/var/lib/localstack
+
+  worker-placeholder:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.worker
+    env_file:
+      - .env.example
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - worker
+
+volumes:
+  postgres_data:
+  localstack_data:

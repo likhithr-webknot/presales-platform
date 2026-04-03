@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.next/
+coverage/
+.env
+.env.*
+!.env.example
+!.env.ci.example
+*.log
+*.tsbuildinfo
+.DS_Store
+.vscode/
+.idea/
+infra/.terraform/
+terraform.tfstate*
+*.tfvars
